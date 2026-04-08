@@ -16,9 +16,12 @@ UCLASS()
 class ROLLABALL_API AEnemyAIController : public AAIController
 {
 	GENERATED_BODY()
-	
+
 public:
 	AEnemyAIController();
+
+	UFUNCTION(BlueprintCallable, Category="AI")
+	void MoveToNextPatrolPoint();
 
 protected:
 	virtual void OnPossess(APawn* InPawn) override;
@@ -31,11 +34,23 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="AI")
 	UAISenseConfig_Sight* SightConfig;
 
+	// Patrolling
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="AI")
+	TArray<AActor*> PatrolPoints;
+
+	int32 CurrentPatrolPointIndex;
+
+
+	bool bIsChasingPlayer = false;
+
+	virtual void OnMoveCompleted(FAIRequestID RequestID, EPathFollowingResult::Type Result) override;
+
 	/** Called when perception updates */
 	UFUNCTION()
 	void OnTargetPerceptionUpdated(AActor* Actor, FAIStimulus Stimulus);
 
+	// virtual void BeginPlay() override;
+
 private:
 	APawn* ControlledPawn;
-	
 };

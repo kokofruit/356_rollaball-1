@@ -33,6 +33,9 @@ AEnemyAIController::AEnemyAIController()
 	PerceptionComp->OnTargetPerceptionUpdated.AddDynamic(
 		this, &AEnemyAIController::OnTargetPerceptionUpdated
 	);
+	
+	// Init patrolling stuff
+	CurrentPatrolPointIndex = 0;
 }
 
 void AEnemyAIController::OnPossess(APawn* InPawn)
@@ -46,27 +49,51 @@ void AEnemyAIController::OnPossess(APawn* InPawn)
 void AEnemyAIController::OnTargetPerceptionUpdated(AActor* Actor, FAIStimulus Stimulus)
 {
 
-	if (!Actor)
+	if (!Actor || !ControlledPawn)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("Perception updated: Actor was NULL"));
+		UE_LOG(LogTemp, Warning, TEXT("Perception updated: Actor/ControlledPawn was NULL"));
 		return;
 	}
-
-	UE_LOG(LogTemp, Warning, TEXT("Perception updated: %s"), *Actor->GetName());
-
-	if (!ControlledPawn)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("ControlledPawn is NULL"));
-		return;
-	}
-
-	// If we successfully sensed the player
+	
+	APawn* PlayerPawn = Cast<APawn>(Actor);
+	if (!PlayerPawn) return;
+	
 	if (Stimulus.WasSuccessfullySensed())
 	{
-		MoveToActor(Actor, 5.f); // Chase player
+		bIsChasingPlayer = true;
+		MoveToActor(PlayerPawn, 5.f);
 	}
 	else
 	{
-		StopMovement(); // Lost sight
+		bIsChasingPlayer = false;
+		MoveToNextPatrolPoint();
 	}
+	
 }
+
+void AEnemyAIController::MoveToNextPatrolPoint()
+{
+	// early return if there are no points
+	if (PatrolPoints.Num() == 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("There are no points to patrol."));
+		return;
+	}
+	
+	UE_LOG(LogTemp, Warning, TEXT("Well at least this is runnign"));
+	
+	AActor* NextPoint = PatrolPoints[CurrentPatrolPointIndex];
+	MoveToActor(NextPoint, 5.f);
+	
+	CurrentPatrolPointIndex = (CurrentPatrolPointIndex + 1) % PatrolPoints.Num();
+}
+
+void AEnemyAIController::OnMoveCompleted(FAIRequestID RequestID, EPathFollowingResult::Type Result)
+{
+	Super::OnMoveCompleted(RequestID, Result);
+	
+	// only continue patrolling if not chasing
+	if (!bIsChasingPlayer) MoveToNextPatrolPoint();
+	
+}
+
